@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Uniform ROI Calculator</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --primary: #6d28d9;
+      --primary-light: #8b5cf6;
+      --primary-dark: #4c1d95;
+      --primary-bg: #f5f3ff;
+      --accent: #10b981;
+      --accent-light: #d1fae5;
+      --danger: #ef4444;
+      --danger-light: #fee2e2;
+      --text: #1e1b4b;
+      --text-muted: #6b7280;
+      --border: #e5e7eb;
+      --surface: #ffffff;
+      --surface-2: #f9fafb;
+      --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 16px rgba(109,40,217,0.06);
+      --shadow-lg: 0 8px 32px rgba(109,40,217,0.12);
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f0edf9;
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 60%, var(--primary-light) 100%);
+      color: white;
+      padding: 0;
+    }
+    .header-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 36px 32px 40px;
+      display: flex;
+      align-items: center;
+      gap: 24px;
+    }
+    .header-logo {
+      width: 48px;
+      height: 48px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border: 1.5px solid rgba(255,255,255,0.25);
+    }
+    .header-logo svg { width: 28px; height: 28px; }
+    .header-text h1 {
+      font-size: 1.75rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      line-height: 1.2;
+    }
+    .header-text p {
+      margin-top: 4px;
+      font-size: 0.95rem;
+      opacity: 0.8;
+    }
+
+    /* ─── LAYOUT ─── */
+    .page {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 32px 24px 64px;
+      display: grid;
+      grid-template-columns: 400px 1fr;
+      gap: 28px;
+      align-items: start;
+    }
+
+    /* ─── CARDS ─── */
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      border: 1px solid var(--border);
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 18px 22px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .card-header-icon {
+      width: 32px;
+      height: 32px;
+      background: var(--primary-bg);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .card-header-icon svg { width: 16px; height: 16px; color: var(--primary); }
+    .card-header h2 {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .card-body { padding: 22px; }
+
+    /* ─── INPUTS ─── */
+    .input-group {
+      margin-bottom: 20px;
+    }
+    .input-group:last-child { margin-bottom: 0; }
+    .input-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 7px;
+    }
+    .input-label span {
+      font-size: 0.82rem;
+      font-weight: 500;
+      color: var(--text);
+    }
+    .input-value-badge {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-bg);
+      padding: 2px 8px;
+      border-radius: 20px;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .input-row input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      height: 4px;
+      background: var(--border);
+      border-radius: 2px;
+      outline: none;
+    }
+    .input-row input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--primary);
+      cursor: pointer;
+      border: 2px solid white;
+      box-shadow: 0 1px 4px rgba(109,40,217,0.4);
+    }
+    .input-row input[type="range"]::-webkit-slider-runnable-track {
+      height: 4px;
+      border-radius: 2px;
+    }
+
+    input[type="number"] {
+      width: 90px;
+      padding: 5px 8px;
+      border: 1.5px solid var(--border);
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--text);
+      text-align: right;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+    input[type="number"]:focus { border-color: var(--primary); }
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button { opacity: 1; }
+
+    .input-hint {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .section-divider {
+      height: 1px;
+      background: var(--border);
+      margin: 22px 0;
+    }
+    .section-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--text-muted);
+      margin-bottom: 14px;
+    }
+
+    /* ─── RIGHT COLUMN ─── */
+    .results-col {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ─── KPI GRID ─── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+    }
+    .kpi-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      padding: 20px 18px 18px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .kpi-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+    }
+    .kpi-card.green::before { background: var(--accent); }
+    .kpi-card.purple::before { background: var(--primary); }
+    .kpi-card.blue::before { background: #3b82f6; }
+
+    .kpi-label {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+    .kpi-value {
+      font-size: 1.85rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1;
+    }
+    .kpi-card.green .kpi-value { color: #059669; }
+    .kpi-card.purple .kpi-value { color: var(--primary); }
+    .kpi-card.blue .kpi-value { color: #2563eb; }
+    .kpi-sub {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      margin-top: 5px;
+    }
+
+    /* ─── CHART CARD ─── */
+    .chart-wrap {
+      position: relative;
+      height: 240px;
+    }
+
+    /* ─── BENEFITS TABLE ─── */
+    .breakdown-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    .breakdown-table thead tr {
+      background: var(--surface-2);
+    }
+    .breakdown-table th {
+      padding: 8px 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      text-align: right;
+    }
+    .breakdown-table th:first-child { text-align: left; }
+    .breakdown-table td {
+      padding: 9px 12px;
+      border-top: 1px solid var(--border);
+      text-align: right;
+      color: var(--text);
+    }
+    .breakdown-table td:first-child { text-align: left; color: var(--text-muted); }
+    .breakdown-table tr.total-row td {
+      font-weight: 700;
+      color: var(--text);
+      background: var(--surface-2);
+    }
+    .breakdown-table tr.total-row td:first-child { color: var(--text); }
+    .benefit-val { color: #059669 !important; font-weight: 600; }
+    .cost-val { color: var(--danger) !important; font-weight: 600; }
+    .net-val { color: var(--primary) !important; font-weight: 700; }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 20px;
+    }
+    .badge-green { background: var(--accent-light); color: #059669; }
+    .badge-red { background: var(--danger-light); color: #dc2626; }
+
+    /* ─── ASSUMPTION NOTE ─── */
+    .note-box {
+      background: var(--primary-bg);
+      border: 1px solid #ddd6fe;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.77rem;
+      color: var(--primary-dark);
+      line-height: 1.55;
+    }
+    .note-box strong { font-weight: 700; }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 900px) {
+      .page {
+        grid-template-columns: 1fr;
+      }
+      .kpi-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+    @media (max-width: 600px) {
+      .header-inner { padding: 24px 16px 28px; }
+      .page { padding: 20px 12px 48px; gap: 16px; }
+      .kpi-grid { grid-template-columns: 1fr 1fr; }
+      .kpi-grid .kpi-card:last-child { grid-column: span 2; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="header-logo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7" rx="1"/>
+        <rect x="14" y="3" width="7" height="7" rx="1"/>
+        <rect x="3" y="14" width="7" height="7" rx="1"/>
+        <rect x="14" y="14" width="7" height="7" rx="1"/>
+      </svg>
+    </div>
+    <div class="header-text">
+      <h1>Uniform ROI Calculator</h1>
+      <p>Estimate the 3-year business value from adopting Uniform's digital experience platform</p>
+    </div>
+  </div>
+</header>
+
+<div class="page">
+
+  <!-- ── LEFT: INPUTS ── -->
+  <div style="display:flex;flex-direction:column;gap:20px;">
+
+    <!-- Revenue & Productivity -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>
+          </svg>
+        </div>
+        <h2>Business Inputs</h2>
+      </div>
+      <div class="card-body">
+        <div class="section-label">Revenue Impact</div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Annual Revenue</span>
+            <span class="input-value-badge" id="lbl-revenue">$500M</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-revenue" min="1000000" max="5000000000" step="1000000" value="500000000" oninput="syncInput('revenue',this.value)">
+            <input type="number" id="in-revenue" value="500000000" min="0" oninput="syncSlider('revenue',this.value)">
+          </div>
+          <div class="input-hint">$/year</div>
+        </div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Revenue Uplift from Better Digital Experience</span>
+            <span class="input-value-badge" id="lbl-rev-uplift">4.0%</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-rev-uplift" min="0" max="20" step="0.5" value="4" oninput="syncInput('rev-uplift',this.value)">
+            <input type="number" id="in-rev-uplift" value="4" min="0" max="100" step="0.5" oninput="syncSlider('rev-uplift',this.value)">
+          </div>
+          <div class="input-hint">% of annual revenue (Forrester TEI avg: 4%)</div>
+        </div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Incremental Profit Margin on Uplift</span>
+            <span class="input-value-badge" id="lbl-margin">25.0%</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-margin" min="0" max="80" step="1" value="25" oninput="syncInput('margin',this.value)">
+            <input type="number" id="in-margin" value="25" min="0" max="100" oninput="syncSlider('margin',this.value)">
+          </div>
+          <div class="input-hint">% gross/operating margin on incremental revenue</div>
+        </div>
+
+        <div class="section-divider"></div>
+        <div class="section-label">Developer Productivity</div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Dev Hours/Month on Content Work</span>
+            <span class="input-value-badge" id="lbl-dev-hrs">400 hrs</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-dev-hrs" min="0" max="2000" step="10" value="400" oninput="syncInput('dev-hrs',this.value)">
+            <input type="number" id="in-dev-hrs" value="400" min="0" oninput="syncSlider('dev-hrs',this.value)">
+          </div>
+          <div class="input-hint">hours/month across all devs</div>
+        </div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Dev Time Reduction</span>
+            <span class="input-value-badge" id="lbl-dev-red">50%</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-dev-red" min="0" max="90" step="5" value="50" oninput="syncInput('dev-red',this.value)">
+            <input type="number" id="in-dev-red" value="50" min="0" max="100" step="5" oninput="syncSlider('dev-red',this.value)">
+          </div>
+          <div class="input-hint">% of dev content hours saved (Forrester TEI avg: 50%)</div>
+        </div>
+
+        <div class="section-divider"></div>
+        <div class="section-label">Content Operations</div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Publishing Hours/Month</span>
+            <span class="input-value-badge" id="lbl-pub-hrs">100 hrs</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-pub-hrs" min="0" max="1000" step="10" value="100" oninput="syncInput('pub-hrs',this.value)">
+            <input type="number" id="in-pub-hrs" value="100" min="0" oninput="syncSlider('pub-hrs',this.value)">
+          </div>
+          <div class="input-hint">content ops/publishing hours per month</div>
+        </div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Publishing Time Reduction</span>
+            <span class="input-value-badge" id="lbl-pub-red">90%</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-pub-red" min="0" max="99" step="5" value="90" oninput="syncInput('pub-red',this.value)">
+            <input type="number" id="in-pub-red" value="90" min="0" max="100" step="5" oninput="syncSlider('pub-red',this.value)">
+          </div>
+          <div class="input-hint">% of publishing hours saved (Forrester TEI avg: 90%)</div>
+        </div>
+
+        <div class="section-divider"></div>
+        <div class="section-label">Labor &amp; Capture Rate</div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Fully Loaded Hourly Rate (Blended)</span>
+            <span class="input-value-badge" id="lbl-rate">$150/hr</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-rate" min="50" max="500" step="5" value="150" oninput="syncInput('rate',this.value)">
+            <input type="number" id="in-rate" value="150" min="0" oninput="syncSlider('rate',this.value)">
+          </div>
+          <div class="input-hint">loaded cost for dev/content/admin time ($/hour)</div>
+        </div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Productivity Capture Rate</span>
+            <span class="input-value-badge" id="lbl-capture">50%</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-capture" min="10" max="100" step="5" value="50" oninput="syncInput('capture',this.value)">
+            <input type="number" id="in-capture" value="50" min="0" max="100" step="5" oninput="syncSlider('capture',this.value)">
+          </div>
+          <div class="input-hint">portion of time saved that translates to real value</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Costs -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
+          </svg>
+        </div>
+        <h2>Uniform Cost Inputs</h2>
+      </div>
+      <div class="card-body">
+        <div class="section-label">One-Time Costs (Year 0)</div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Implementation Cost</span>
+            <span class="input-value-badge" id="lbl-impl">$300,000</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-impl" min="0" max="2000000" step="10000" value="300000" oninput="syncInput('impl',this.value)">
+            <input type="number" id="in-impl" value="300000" min="0" oninput="syncSlider('impl',this.value)">
+          </div>
+          <div class="input-hint">one-time services/internal effort at go-live</div>
+        </div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Training Cost</span>
+            <span class="input-value-badge" id="lbl-train">$5,000</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-train" min="0" max="100000" step="1000" value="5000" oninput="syncInput('train',this.value)">
+            <input type="number" id="in-train" value="5000" min="0" oninput="syncSlider('train',this.value)">
+          </div>
+          <div class="input-hint">initial enablement</div>
+        </div>
+
+        <div class="section-divider"></div>
+        <div class="section-label">Recurring Annual Costs</div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Annual Software Subscription</span>
+            <span class="input-value-badge" id="lbl-sub">$100,000</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-sub" min="0" max="1000000" step="5000" value="100000" oninput="syncInput('sub',this.value)">
+            <input type="number" id="in-sub" value="100000" min="0" oninput="syncSlider('sub',this.value)">
+          </div>
+          <div class="input-hint">recurring license/subscription $/year</div>
+        </div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Ongoing Admin/Support Hours</span>
+            <span class="input-value-badge" id="lbl-admin">40 hrs/mo</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-admin" min="0" max="400" step="5" value="40" oninput="syncInput('admin',this.value)">
+            <input type="number" id="in-admin" value="40" min="0" oninput="syncSlider('admin',this.value)">
+          </div>
+          <div class="input-hint">internal admin/support hours per month</div>
+        </div>
+
+        <div class="input-group">
+          <div class="input-label">
+            <span>Other Annual Costs</span>
+            <span class="input-value-badge" id="lbl-other">$10,000</span>
+          </div>
+          <div class="input-row">
+            <input type="range" id="sl-other" min="0" max="200000" step="1000" value="10000" oninput="syncInput('other',this.value)">
+            <input type="number" id="in-other" value="10000" min="0" oninput="syncSlider('other',this.value)">
+          </div>
+          <div class="input-hint">add-ons, agency fees, integrations, etc.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="note-box">
+      <strong>Model assumption:</strong> 10% discount rate used for NPV/PV calculations, consistent with Forrester Total Economic Impact™ methodology. Benefits ramp up at 50% in Year 0, then full value in Years 1–3.
+    </div>
+  </div>
+
+  <!-- ── RIGHT: RESULTS ── -->
+  <div class="results-col">
+
+    <!-- KPIs -->
+    <div class="kpi-grid">
+      <div class="kpi-card green">
+        <div class="kpi-label">3-Year NPV</div>
+        <div class="kpi-value" id="kpi-npv">—</div>
+        <div class="kpi-sub">Net present value of investment</div>
+      </div>
+      <div class="kpi-card purple">
+        <div class="kpi-label">3-Year ROI</div>
+        <div class="kpi-value" id="kpi-roi">—</div>
+        <div class="kpi-sub">Return on investment</div>
+      </div>
+      <div class="kpi-card blue">
+        <div class="kpi-label">Payback Period</div>
+        <div class="kpi-value" id="kpi-payback">—</div>
+        <div class="kpi-sub">Time to break even</div>
+      </div>
+    </div>
+
+    <!-- Chart -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/>
+          </svg>
+        </div>
+        <h2>Cumulative Cash Flow &amp; Annual Benefits vs. Costs</h2>
+      </div>
+      <div class="card-body">
+        <div class="chart-wrap">
+          <canvas id="mainChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Benefits breakdown -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+            <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+          </svg>
+        </div>
+        <h2>3-Year Financial Summary</h2>
+      </div>
+      <div class="card-body" style="padding:0;">
+        <table class="breakdown-table">
+          <thead>
+            <tr>
+              <th style="padding-left:18px;">Line Item</th>
+              <th>Year 0</th>
+              <th>Year 1</th>
+              <th>Year 2</th>
+              <th>Year 3</th>
+              <th style="padding-right:18px;">PV Total</th>
+            </tr>
+          </thead>
+          <tbody id="breakdown-body">
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Benefit breakdown donut -->
+    <div class="card">
+      <div class="card-header">
+        <div class="card-header-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/>
+          </svg>
+        </div>
+        <h2>Value Composition (PV of Benefits)</h2>
+      </div>
+      <div class="card-body" style="display:flex;gap:24px;align-items:center;flex-wrap:wrap;">
+        <div style="width:180px;height:180px;flex-shrink:0;">
+          <canvas id="donutChart"></canvas>
+        </div>
+        <div id="donut-legend" style="flex:1;min-width:180px;display:flex;flex-direction:column;gap:10px;"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  const DISC = 0.10;
+  let mainChart, donutChart;
+
+  // ─── UTILITY ───
+  function pv(cashflow, year) {
+    return cashflow / Math.pow(1 + DISC, year);
+  }
+  function fmt(n, decimals = 0) {
+    if (Math.abs(n) >= 1e9) return '$' + (n / 1e9).toFixed(1) + 'B';
+    if (Math.abs(n) >= 1e6) return '$' + (n / 1e6).toFixed(1) + 'M';
+    if (Math.abs(n) >= 1e3) return '$' + (n / 1e3).toFixed(0) + 'K';
+    return '$' + n.toFixed(decimals);
+  }
+  function fmtFull(n) {
+    const neg = n < 0;
+    const abs = Math.abs(n);
+    const s = '$' + Math.round(abs).toLocaleString();
+    return neg ? '(' + s + ')' : s;
+  }
+  function pct(n) { return n.toFixed(1) + '%'; }
+
+  // ─── SYNC CONTROLS ───
+  const labels = {
+    'revenue': v => '$' + (v/1e6).toFixed(0) + 'M',
+    'rev-uplift': v => pct(+v),
+    'margin': v => pct(+v),
+    'dev-hrs': v => v + ' hrs',
+    'dev-red': v => pct(+v),
+    'pub-hrs': v => v + ' hrs',
+    'pub-red': v => pct(+v),
+    'rate': v => '$' + v + '/hr',
+    'capture': v => pct(+v),
+    'impl': v => '$' + (+v).toLocaleString(),
+    'train': v => '$' + (+v).toLocaleString(),
+    'sub': v => '$' + (+v).toLocaleString(),
+    'admin': v => v + ' hrs/mo',
+    'other': v => '$' + (+v).toLocaleString(),
+  };
+
+  function syncInput(id, val) {
+    document.getElementById('in-' + id).value = val;
+    document.getElementById('lbl-' + id).textContent = labels[id](val);
+    calculate();
+  }
+  function syncSlider(id, val) {
+    document.getElementById('sl-' + id).value = val;
+    document.getElementById('lbl-' + id).textContent = labels[id](val);
+    calculate();
+  }
+
+  function getVal(id) { return parseFloat(document.getElementById('in-' + id).value) || 0; }
+
+  // ─── CORE CALCULATION ───
+  function calculate() {
+    const rev = getVal('revenue');
+    const revUplift = getVal('rev-uplift') / 100;
+    const margin = getVal('margin') / 100;
+    const devHrs = getVal('dev-hrs');
+    const devRed = getVal('dev-red') / 100;
+    const pubHrs = getVal('pub-hrs');
+    const pubRed = getVal('pub-red') / 100;
+    const rate = getVal('rate');
+    const capture = getVal('capture') / 100;
+
+    const impl = getVal('impl');
+    const train = getVal('train');
+    const sub = getVal('sub');
+    const adminHrs = getVal('admin');
+    const other = getVal('other');
+
+    // Annual benefit components (full-year)
+    const profitUpliftFull = rev * revUplift * margin;
+    const devSavFull = devHrs * 12 * devRed * rate * capture;
+    const pubSavFull = pubHrs * 12 * pubRed * rate * capture;
+
+    // Year 0 = 50% ramp; Years 1-3 = 100%
+    const ramp = 0.5;
+    const benefits = [
+      [profitUpliftFull * ramp, profitUpliftFull, profitUpliftFull, profitUpliftFull],
+      [devSavFull * ramp,       devSavFull,        devSavFull,        devSavFull],
+      [pubSavFull * ramp,       pubSavFull,        pubSavFull,        pubSavFull],
+    ];
+    const totalBenByYear = [0,1,2,3].map(y => benefits.reduce((s,b)=>s+b[y],0));
+
+    // Costs by year
+    const adminAnnual = adminHrs * 12 * rate;
+    const costs = [
+      [-impl,  0,    0,    0   ],
+      [-train, 0,    0,    0   ],
+      [-sub,   -sub, -sub, -sub],
+      [0,      -adminAnnual, -adminAnnual, -adminAnnual],
+      [0,      -other, -other, -other],
+    ];
+    const totalCostByYear = [0,1,2,3].map(y => costs.reduce((s,c)=>s+c[y],0));
+
+    // Net cash flows
+    const netByYear = [0,1,2,3].map(y => totalBenByYear[y] + totalCostByYear[y]);
+    const cumNet = netByYear.reduce((acc,v,i)=>[...acc, (acc[i-1]||0)+v],[]);
+
+    // PV sums
+    const pvBenefits = benefits.map(row => row.reduce((s,v,y)=>s+pv(v,y),0));
+    const pvCosts = costs.map(row => row.reduce((s,v,y)=>s+pv(v,y),0));
+    const totalPVBen = pvBenefits.reduce((a,b)=>a+b,0);
+    const totalPVCost = pvCosts.reduce((a,b)=>a+b,0); // negative
+    const npv = totalPVBen + totalPVCost;
+    const roi = totalPVCost !== 0 ? npv / Math.abs(totalPVCost) : 0;
+
+    // Payback: linear interpolation within year
+    let payback = null;
+    for (let i = 0; i < 4; i++) {
+      if (cumNet[i] >= 0) {
+        const prev = i === 0 ? 0 : cumNet[i-1];
+        const curr = cumNet[i];
+        const fraction = prev < 0 ? (-prev) / (curr - prev) : 0;
+        payback = (i + fraction) * 12;
+        break;
+      }
+    }
+
+    // ─── UPDATE KPIs ───
+    document.getElementById('kpi-npv').textContent = fmt(npv);
+    document.getElementById('kpi-roi').textContent = (roi * 100).toFixed(0) + '%';
+    document.getElementById('kpi-payback').textContent = payback !== null
+      ? payback.toFixed(1) + ' mo' : '>36 mo';
+
+    // ─── UPDATE TABLE ───
+    const benLabels = ['Profit uplift (revenue growth)', 'Developer productivity savings', 'Publishing productivity savings'];
+    const costLabels = ['Implementation (one-time)', 'Training (one-time)', 'Software subscription', 'Admin/support time', 'Other annual costs'];
+
+    let html = '';
+    // Benefits section header
+    html += `<tr><td colspan="6" style="padding:10px 18px 4px;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;background:#f9fafb;">BENEFITS</td></tr>`;
+    benefits.forEach((row, i) => {
+      const pv_i = pvBenefits[i];
+      html += `<tr>
+        <td style="padding-left:18px;">${benLabels[i]}</td>
+        ${row.map(v=>`<td class="benefit-val">${fmtFull(v)}</td>`).join('')}
+        <td class="benefit-val" style="padding-right:18px;">${fmtFull(pv_i)}</td>
+      </tr>`;
+    });
+    const pvTotalBen = totalPVBen;
+    html += `<tr class="total-row">
+      <td style="padding-left:18px;">Total Benefits</td>
+      ${totalBenByYear.map(v=>`<td class="benefit-val">${fmtFull(v)}</td>`).join('')}
+      <td class="benefit-val" style="padding-right:18px;">${fmtFull(pvTotalBen)}</td>
+    </tr>`;
+
+    // Costs section header
+    html += `<tr><td colspan="6" style="padding:10px 18px 4px;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;background:#f9fafb;">COSTS</td></tr>`;
+    costs.forEach((row, i) => {
+      const pv_i = pvCosts[i];
+      html += `<tr>
+        <td style="padding-left:18px;">${costLabels[i]}</td>
+        ${row.map(v=>`<td class="${v<0?'cost-val':''}">${v!==0?fmtFull(v):'—'}</td>`).join('')}
+        <td class="cost-val" style="padding-right:18px;">${fmtFull(pv_i)}</td>
+      </tr>`;
+    });
+    html += `<tr class="total-row">
+      <td style="padding-left:18px;">Total Costs</td>
+      ${totalCostByYear.map(v=>`<td class="cost-val">${fmtFull(v)}</td>`).join('')}
+      <td class="cost-val" style="padding-right:18px;">${fmtFull(totalPVCost)}</td>
+    </tr>`;
+
+    // Net cash flow
+    html += `<tr><td colspan="6" style="padding:10px 18px 4px;font-size:0.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#6b7280;background:#f9fafb;">NET</td></tr>`;
+    html += `<tr class="total-row">
+      <td style="padding-left:18px;">Net Cash Flow</td>
+      ${netByYear.map(v=>`<td class="net-val">${fmtFull(v)}</td>`).join('')}
+      <td class="net-val" style="padding-right:18px;">${fmtFull(npv)}</td>
+    </tr>`;
+    html += `<tr>
+      <td style="padding-left:18px;color:#6b7280;">Cumulative Net Cash Flow</td>
+      ${cumNet.map(v=>`<td class="${v>=0?'benefit-val':'cost-val'}">${fmtFull(v)}</td>`).join('')}
+      <td style="padding-right:18px;">—</td>
+    </tr>`;
+
+    document.getElementById('breakdown-body').innerHTML = html;
+
+    // ─── UPDATE CHARTS ───
+    updateCharts(totalBenByYear, totalCostByYear.map(v=>Math.abs(v)), cumNet, pvBenefits);
+  }
+
+  function updateCharts(ben, cost, cumNet, pvBen) {
+    const years = ['Year 0', 'Year 1', 'Year 2', 'Year 3'];
+    const purple = '#6d28d9';
+    const green = '#10b981';
+    const red = '#ef4444';
+    const blue = '#3b82f6';
+
+    if (mainChart) {
+      mainChart.data.datasets[0].data = ben;
+      mainChart.data.datasets[1].data = cost;
+      mainChart.data.datasets[2].data = cumNet;
+      mainChart.update();
+    } else {
+      const ctx = document.getElementById('mainChart').getContext('2d');
+      mainChart = new Chart(ctx, {
+        data: {
+          labels: years,
+          datasets: [
+            {
+              type: 'bar',
+              label: 'Total Benefits',
+              data: ben,
+              backgroundColor: 'rgba(16,185,129,0.75)',
+              borderColor: green,
+              borderWidth: 1.5,
+              borderRadius: 5,
+              yAxisID: 'y',
+            },
+            {
+              type: 'bar',
+              label: 'Total Costs',
+              data: cost,
+              backgroundColor: 'rgba(239,68,68,0.65)',
+              borderColor: red,
+              borderWidth: 1.5,
+              borderRadius: 5,
+              yAxisID: 'y',
+            },
+            {
+              type: 'line',
+              label: 'Cumulative Net Cash Flow',
+              data: cumNet,
+              borderColor: purple,
+              backgroundColor: 'rgba(109,40,217,0.08)',
+              borderWidth: 2.5,
+              pointRadius: 5,
+              pointBackgroundColor: purple,
+              fill: true,
+              tension: 0.35,
+              yAxisID: 'y',
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { font: { size: 11 }, padding: 16, boxWidth: 12 }
+            },
+            tooltip: {
+              callbacks: {
+                label: ctx => ` ${ctx.dataset.label}: ${fmtFull(ctx.raw)}`
+              }
+            }
+          },
+          scales: {
+            x: { grid: { display: false } },
+            y: {
+              ticks: {
+                callback: v => fmt(v),
+                font: { size: 11 }
+              },
+              grid: { color: 'rgba(0,0,0,0.05)' }
+            }
+          }
+        }
+      });
+    }
+
+    // Donut
+    const benLabels = ['Profit Uplift', 'Dev Productivity', 'Publishing Ops'];
+    const colors = [purple, blue, green];
+    const total = pvBen.reduce((a,b)=>a+b,0);
+
+    if (donutChart) {
+      donutChart.data.datasets[0].data = pvBen;
+      donutChart.update();
+    } else {
+      const ctx2 = document.getElementById('donutChart').getContext('2d');
+      donutChart = new Chart(ctx2, {
+        type: 'doughnut',
+        data: {
+          labels: benLabels,
+          datasets: [{
+            data: pvBen,
+            backgroundColor: colors.map(c => c + 'cc'),
+            borderColor: colors,
+            borderWidth: 2,
+            hoverOffset: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          cutout: '65%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              callbacks: {
+                label: ctx => ` ${ctx.label}: ${fmtFull(ctx.raw)} (${(ctx.raw/total*100).toFixed(1)}%)`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // Legend
+    const legendEl = document.getElementById('donut-legend');
+    legendEl.innerHTML = benLabels.map((lbl, i) => `
+      <div style="display:flex;align-items:center;gap:10px;">
+        <div style="width:12px;height:12px;border-radius:3px;background:${colors[i]};flex-shrink:0;"></div>
+        <div>
+          <div style="font-size:0.78rem;font-weight:600;color:#1e1b4b;">${lbl}</div>
+          <div style="font-size:0.72rem;color:#6b7280;">${fmtFull(pvBen[i])} · ${total>0?(pvBen[i]/total*100).toFixed(1)+'%':'—'}</div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  // ─── INITIAL LABEL SYNC ───
+  Object.keys(labels).forEach(id => {
+    const el = document.getElementById('in-' + id);
+    if (el) document.getElementById('lbl-' + id).textContent = labels[id](el.value);
+  });
+
+  calculate();
+</script>
+</body>
+</html>
