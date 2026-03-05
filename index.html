@@ -485,14 +485,14 @@
 
         <div class="input-group">
           <div class="input-label">
-            <span>Productivity Capture Rate</span>
+            <span>Productivity Capture Rate <span style="color:var(--text-muted);font-weight:400;font-size:0.75rem;" title="Not all time saved becomes dollar value. Some saved hours get absorbed by new tasks. 50% means half of recovered time translates to real business value (e.g. shipping more features, serving more customers). Forrester uses 50% as a conservative default.">ⓘ</span></span>
             <span class="input-value-badge" id="lbl-capture">50%</span>
           </div>
           <div class="input-row">
             <input type="range" id="sl-capture" min="10" max="100" step="5" value="50" oninput="syncInput('capture',this.value)">
             <input type="number" id="in-capture" value="50" min="0" max="100" step="5" oninput="syncSlider('capture',this.value)">
           </div>
-          <div class="input-hint">portion of time saved that translates to real value</div>
+          <div class="input-hint">% of saved hours that convert to measurable business value (Forrester default: 50%)</div>
         </div>
       </div>
     </div>
@@ -576,7 +576,7 @@
     </div>
 
     <div class="note-box">
-      <strong>Model assumption:</strong> 10% discount rate used for NPV/PV calculations, consistent with Forrester Total Economic Impact™ methodology. Benefits ramp up at 50% in Year 0, then full value in Years 1–3.
+      <strong>Model methodology (Forrester TEI™):</strong> A 10% discount rate is applied to NPV/PV calculations. <strong>Year 0 (Impl.)</strong> is the implementation year — benefits ramp at 50% as teams onboard, while one-time costs (implementation, training) and the first subscription payment are incurred. Per TEI convention, Year 0 cash flows are shown but <em>excluded from PV</em>; NPV reflects the discounted value of Years 1–3 only. Productivity savings reflect the "capture rate" — the share of recovered time that translates to measurable business value (not absorbed by other tasks).
     </div>
   </div>
 
@@ -635,7 +635,7 @@
           <thead>
             <tr>
               <th style="padding-left:18px;">Line Item</th>
-              <th>Year 0</th>
+              <th>Year 0 (Impl.)</th>
               <th>Year 1</th>
               <th>Year 2</th>
               <th>Year 3</th>
@@ -769,24 +769,35 @@
     const netByYear = [0,1,2,3].map(y => totalBenByYear[y] + totalCostByYear[y]);
     const cumNet = netByYear.reduce((acc,v,i)=>[...acc, (acc[i-1]||0)+v],[]);
 
-    // PV sums
-    const pvBenefits = benefits.map(row => row.reduce((s,v,y)=>s+pv(v,y),0));
-    const pvCosts = costs.map(row => row.reduce((s,v,y)=>s+pv(v,y),0));
+    // PV of benefits: Years 1-3 ONLY — matches Excel model (Year 0 is implementation ramp; excluded from PV per Forrester TEI methodology)
+    const pvBenefits = benefits.map(row => pv(row[1],1) + pv(row[2],2) + pv(row[3],3));
+
+    // PV of costs: one-time costs at face value (Year 0); recurring discounted over Years 1-3 only
+    const pvCosts = [
+      -impl,                                                            // implementation: face value (Year 0)
+      -train,                                                           // training: face value (Year 0)
+      pv(-sub,1) + pv(-sub,2) + pv(-sub,3),                           // subscription: Years 1-3 only
+      pv(-adminAnnual,1) + pv(-adminAnnual,2) + pv(-adminAnnual,3),   // admin: Years 1-3 only
+      pv(-other,1) + pv(-other,2) + pv(-other,3),                     // other: Years 1-3 only
+    ];
     const totalPVBen = pvBenefits.reduce((a,b)=>a+b,0);
     const totalPVCost = pvCosts.reduce((a,b)=>a+b,0); // negative
     const npv = totalPVBen + totalPVCost;
     const roi = totalPVCost !== 0 ? npv / Math.abs(totalPVCost) : 0;
 
-    // Payback: linear interpolation within year
+    // Payback period — matches Excel formula exactly.
+    // With default values Year 0 cumulative is positive (benefits exceed costs during implementation year),
+    // so the formula back-calculates the break-even month within Year 0.
     let payback = null;
-    for (let i = 0; i < 4; i++) {
-      if (cumNet[i] >= 0) {
-        const prev = i === 0 ? 0 : cumNet[i-1];
-        const curr = cumNet[i];
-        const fraction = prev < 0 ? (-prev) / (curr - prev) : 0;
-        payback = (i + fraction) * 12;
-        break;
-      }
+    if (cumNet[1] >= 0) {
+      // Break-even occurs in Year 0 or Year 1
+      payback = netByYear[1] === 0 ? 0 : (-cumNet[0] / netByYear[1]) * 12 + 12;
+    } else if (cumNet[2] >= 0) {
+      // Break-even in Year 2
+      payback = netByYear[2] === 0 ? null : 24 + (-cumNet[1] / netByYear[2]) * 12;
+    } else if (cumNet[3] >= 0) {
+      // Break-even in Year 3
+      payback = netByYear[3] === 0 ? null : 36 + (-cumNet[2] / netByYear[3]) * 12;
     }
 
     // ─── UPDATE KPIs ───
@@ -853,7 +864,7 @@
   }
 
   function updateCharts(ben, cost, cumNet, pvBen) {
-    const years = ['Year 0', 'Year 1', 'Year 2', 'Year 3'];
+    const years = ['Year 0 (Impl.)', 'Year 1', 'Year 2', 'Year 3'];
     const purple = '#6d28d9';
     const green = '#10b981';
     const red = '#ef4444';
